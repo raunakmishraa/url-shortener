@@ -9,17 +9,26 @@ python -m pip install -r requirements.txt
 python -m uvicorn main:app
 ```
 
-Open http://localhost:8000/docs for interactive API documentation.
+Open http://localhost:8000 and choose Sign in → Create an account. Pick a username (3–32 letters, digits, underscores or hyphens) and a password (10–128 characters). Sessions last seven days. There is no email or password recovery. The app adds tables on startup and keeps existing links. Back up links.sqlite3 before updating.
+
+## Plans and activation
+
+Free accounts on the same IP share five successful creations per UTC day across links and QR codes. Failed requests and public redirects do not count. Networks sharing an address share this allowance. Plus allows 50 and Pro allows 200 per account per UTC day, independent of the free allowance. Limits reset at midnight UTC.
+
+Run one of these commands on the server in backend with the same DATABASE_PATH and Python environment as the app. Each prints one private single-use code.
 
 ```sh
-curl -X POST http://localhost:8000/api/v1/links -H 'Content-Type: application/json' \
-  -d '{"url":"https://example.org/sale","custom_alias":"summer"}'
-curl -I http://localhost:8000/summer
-curl -X POST http://localhost:8000/api/v1/qr -H 'Content-Type: application/json' \
-  -d '{"url":"http://localhost:8000/summer"}' -o qr.png
+python accounts.py Plus
+python accounts.py Pro
 ```
 
-Omit custom_alias for a random seven-character code. Aliases are case-sensitive and accept 3–48 ASCII letters, digits, underscores or hyphens. GET and HEAD return 302 or 404. An unavailable alias returns 409. Invalid inputs return 422. QR generation accepts any HTTP(S) URL, normalizes it and saves nothing. A phone scanning localhost will point to itself. Use a reachable URL for mobile tests.
+Give the code privately to the recipient. They sign in, select Plans and enter the code. Codes remain redeemable until used. The subscription runs for 30 days from redemption and reverts to Free automatically. Users can redeem again after expiry. There are no payments or recurring charges.
+
+## API
+
+See http://localhost:8000/docs. POST JSON with username and password to /api/v1/register or /api/v1/login. Keep the returned session cookie for POST /api/v1/links (url and optional custom_alias), POST /api/v1/qr (url), GET /api/v1/me, POST /api/v1/activate (code) and POST /api/v1/logout.
+
+Omit custom_alias for a random seven-character code. Aliases are case-sensitive and accept 3–48 ASCII letters, digits, underscores or hyphens. GET and HEAD return 302 or 404. An unavailable alias returns 409. Invalid inputs return 422. QR generation accepts any HTTP(S) URL, normalizes it and stores only quota usage. A phone scanning localhost will point to itself. Use a reachable URL for mobile tests.
 
 ## Zero-cost hosting plan
 
@@ -31,9 +40,9 @@ Set PUBLIC_URL to the exact HTTPS origin, DATABASE_PATH to a persistent file suc
 python -m uvicorn main:app --host 0.0.0.0 --port "${PORT:-8000}" --workers 1
 ```
 
-Before public access, configure the proxy to limit request bodies and trust forwarded client IPs only from that proxy. Both POST routes share 20 requests per client IP per minute in memory. Restarting clears the counters. Redirects are unrestricted. Back up SQLite regularly and check a known link after each redeploy.
+Before public access, configure the proxy to limit request bodies and trust forwarded client IPs only from that proxy. Login, registration, activation and creation routes share 20 requests per client IP per minute in memory. Restarting clears the minute counters. Daily usage persists in SQLite. Set PUBLIC_URL to HTTPS for secure cookies and restrict forwarded headers to your trusted proxy to prevent IP spoofing. Redirects are unrestricted. Back up SQLite regularly and check a known link after each redeploy.
 
-Creation is anonymous. Anyone with a code can view its destination. Avoid confidential URLs. The server never fetches destinations and cannot verify domain reputation or DNS targets. Establish a way to receive abuse reports before launch. To disable a reported code while reserving it, replace its destination in SQLite with a safe operator-controlled page.
+Creation requires login. Redirects are public and cached in memory for up to 60 seconds (4096 entries). Restart to flush after an urgent takedown. Anyone with a code can view its destination. Avoid confidential URLs. The server never fetches destinations and cannot verify domain reputation or DNS targets. Establish a way to receive abuse reports before launch. To disable a reported code while reserving it, replace its destination in SQLite with a safe operator-controlled page.
 
 ## Tests
 
