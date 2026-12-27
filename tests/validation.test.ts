@@ -1,0 +1,9 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {destination,alias,title} from '../packages/contracts/validation.ts';
+import worker from '../apps/worker/src/index.ts';
+test('URL normalization preserves exact path and query',()=>{assert.equal(destination('Example.com/a%2fb?b=2&a=1#ok').url,'https://Example.com/a%2fb?b=2&a=1#ok');assert.equal(destination('https://bücher.de').hostname,'xn--bcher-kva.de')});
+test('rejects unsafe or ambiguous destinations',()=>{for(const value of ['javascript:alert(1)','https://127.0.0.1','https://0x7f000001','https://user:pass@domain.com','https://localhost','http://[::1]','https://domain.com\\foo','https://foo.internal','https://bad-.com','https://domain.com/hi there'])assert.throws(()=>destination(value),value);assert.throws(()=>destination('https://miyo.work/r/test',['miyo.work']));assert.throws(()=>destination('https://domain.com/'+ 'x'.repeat(2050)))});
+test('alias and title validation',()=>{assert.equal(alias('Sale_2026'),'Sale_2026');for(const value of ['APP','r','a b','@hello','x'.repeat(49)])assert.throws(()=>alias(value));assert.throws(()=>title('x'.repeat(101)))});
+const env={ASSETS:{fetch:async()=>new Response('shell')}};
+test('worker routes fail closed and distinguish unknown routes',async()=>{const run=(path:string,method='GET')=>worker.fetch(new Request('https://miyo.example'+path,{method}),env);assert.equal((await run('/tools/qr-generator')).status,200);assert.equal((await run('/unknown')).status,404);assert.equal((await run('/r/example')).status,503);assert.equal((await run('/r/example','HEAD')).body,null);assert.equal((await run('/r/example','POST')).status,405);assert.equal((await run('/auth/callback')).status,503);assert.equal((await run('/api/v1/links','POST')).status,503);assert.equal((await (await run('/api/v1/health')).json()).creationEnabled,false)});
